@@ -26,7 +26,7 @@ Each task is one focused, reviewable change. Fields:
 
 - [x] Phase 0 — Bootstrap & tooling
 - [x] Phase 1 — Core domain
-- [ ] Phase 2 — Policies & errors
+- [x] Phase 2 — Policies & errors
 - [ ] Phase 3 — Adapter & integration
 - [ ] Phase 4 — Eval harness (the differentiator)
 - [ ] Phase 5 — Docs & demo
@@ -238,7 +238,7 @@ Goal: the eviction framework — the actual contribution.
 - **Skills:** `tdd`, `review`
 - **Done when:** formula behavior fully covered incl. edge cases; ≥85% coverage; strict-clean; reviewed.
 
-### [ ] T2.5 — Phase 2 architecture-review checkpoint
+### [x] T2.5 — Phase 2 architecture-review checkpoint
 - **Depends on:** T2.1, T2.2, T2.3, T2.4
 - **Files:** — (review only)
 - **Goal:** Confirm both policies are substitutable (LSP) and share no duplicated budget logic (DRY).
