@@ -19,8 +19,9 @@ build/
 # Secrets / local env
 .env
 
-# Large eval outputs (keep small committed JSONL, ignore bulky traces)
-evals/results/**/traces/
+# Eval traces are intentionally committed as small JSONL (PROJECT.md §12.5/§15:
+# published for audit). Ignore only oversized non-JSONL trace dumps if they appear.
+evals/results/**/traces/*.bin
 
 # Local teaching/learning notes (not part of the public repo)
 learning/

@@ -67,7 +67,7 @@ Goal: a clean, buildable, lint/type/test-green empty repo with CI wired. No libr
 - **Done when:** package imports; toolchain commands run; lockfile committed; `pyproject.toml`
   matches the stack in `PROJECT.md` §8.
 
-### [ ] T0.3 — Package directory skeleton
+### [x] T0.3 — Package directory skeleton
 - **Depends on:** T0.2
 - **Files:** `src/contextvm/policies/__init__.py`, `src/contextvm/adapters/__init__.py`,
   `tests/unit/__init__.py`, `tests/integration/__init__.py`, `tests/integration/cassettes/.gitkeep`,
