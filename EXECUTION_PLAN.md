@@ -195,7 +195,7 @@ Goal: the eviction framework — the actual contribution.
 - **Skills:** `tdd`, `design-an-interface`
 - **Done when:** ABC defined, contract documented, subclassing verified, strict-clean.
 
-### [ ] T2.2 — `BudgetExceededError`
+### [x] T2.2 — `BudgetExceededError`
 - **Depends on:** T2.1
 - **Files:** `src/contextvm/errors.py`, `tests/unit/test_errors.py`
 - **Goal:** Loud failure when pinned messages alone exceed the budget (`PROJECT.md` D7).
