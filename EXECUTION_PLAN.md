@@ -216,7 +216,7 @@ Goal: the eviction framework — the actual contribution.
 - **Skills:** `tdd`
 - **Done when:** all cases green; ≥85% coverage on the file; strict-clean.
 
-### [ ] T2.4 — `ImportanceScored` policy (the contribution)
+### [x] T2.4 — `ImportanceScored` policy (the contribution)
 - **Depends on:** T2.1, T2.2
 - **Files:** `src/contextvm/policies/importance.py`, `tests/unit/test_importance.py`
 - **Goal:** Composite-score messages, keep highest, drop lowest until budget fits (`PROJECT.md` D2).
