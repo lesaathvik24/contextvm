@@ -80,7 +80,7 @@ Goal: a clean, buildable, lint/type/test-green empty repo with CI wired. No libr
 - **Skills:** —
 - **Done when:** directory tree matches `PROJECT.md` §10; pytest and mypy both green on the skeleton.
 
-### [ ] T0.4 — CI workflow files (test + publish)
+### [x] T0.4 — CI workflow files (test + publish)
 - **Depends on:** T0.3
 - **Files:** `.github/workflows/test.yml`, `.github/workflows/publish.yml`
 - **Goal:** Author the CI/CD pipelines described in `AGENTS.md` §7.
