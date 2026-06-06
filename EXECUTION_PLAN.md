@@ -40,7 +40,7 @@ Each task is one focused, reviewable change. Fields:
 
 Goal: a clean, buildable, lint/type/test-green empty repo with CI wired. No library code yet.
 
-### [~] T0.1 — Initialize git + ignore rules
+### [x] T0.1 — Initialize git + ignore rules
 - **Depends on:** none
 - **Files:** `.gitignore`, `.env.example`
 - **Goal:** Version control with secrets and build artifacts excluded.
@@ -53,7 +53,7 @@ Goal: a clean, buildable, lint/type/test-green empty repo with CI wired. No libr
 - **Done when:** `git status` is clean except intended files; `.env` is git-ignored; first
   commit `chore: initialize repository` exists.
 
-### [ ] T0.2 — Project scaffold with uv + pyproject
+### [x] T0.2 — Project scaffold with uv + pyproject
 - **Depends on:** T0.1
 - **Files:** `pyproject.toml`, `uv.lock`, `src/contextvm/__init__.py` (empty re-export stub)
 - **Goal:** Installable package skeleton with pinned dependencies.
