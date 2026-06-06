@@ -1,3 +1,4 @@
+import copy
 from typing import NamedTuple
 
 from contextvm import tokens
@@ -12,17 +13,27 @@ class AnthropicPayload(NamedTuple):
 class MessageStore:
     def __init__(self) -> None:
         self._messages: list[Message] = []
+        self._user_count = 0
 
     @property
     def messages(self) -> list[Message]:
-        return list(self._messages)
+        # Deep copy: callers get a read-only snapshot. Message is mutable
+        # (pinned/tokens/metadata), so a shallow copy would let external code
+        # bypass pin()/unpin() and corrupt store state. add() returns the live
+        # handle for the one case callers legitimately mutate (attaching metadata).
+        return copy.deepcopy(self._messages)
 
     def add(self, role: Role, content: str, *, pinned: bool = False) -> Message:
+        if role == "user":
+            self._user_count += 1
+        # A "turn" is one user message plus the responses to it. System setup
+        # before the first user message belongs to turn 0, so turn = user count - 1.
+        created_turn = max(0, self._user_count - 1)
         msg = Message(
             role=role,
             content=content,
             tokens=tokens.count(content),
-            created_turn=len(self._messages),
+            created_turn=created_turn,
             pinned=pinned,
         )
         self._messages.append(msg)
@@ -41,10 +52,18 @@ class MessageStore:
         return self.add("tool", content, pinned=pinned)
 
     def pin(self, index: int) -> None:
+        self._require_valid_index(index)
         self._messages[index].pinned = True
 
     def unpin(self, index: int) -> None:
+        self._require_valid_index(index)
         self._messages[index].pinned = False
+
+    def _require_valid_index(self, index: int) -> None:
+        # Reject negatives too: pin(-1) silently pinning the last message is a
+        # caller bug we should surface, not a feature. Fail loud at the boundary.
+        if not 0 <= index < len(self._messages):
+            raise IndexError(f"message index {index} out of range (0..{len(self._messages) - 1})")
 
     def to_anthropic_payload(self) -> AnthropicPayload:
         system_parts = [m.content for m in self._messages if m.role == "system"]

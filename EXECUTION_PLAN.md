@@ -144,6 +144,12 @@ Goal: the pure, network-free data layer — messages, token counting, the store.
 > added here — its type `EvictionPolicy` is built in T2.1 and its consumer (the adapter) in
 > Phase 3. Adding it now would import an unbuilt module (breaks `mypy --strict`) and violate
 > the dep-ordering rule. Wire `policy` in Phase 2 once the ABC exists. See `learning/T1.3-store.md`.
+>
+> **Post-review hardening (after T1.4):** a two-agent review pass led to three fixes —
+> (1) `created_turn` is now a real per-turn counter (was a per-message index); (2) `pin`/`unpin`
+> reject out-of-range *and negative* indices (fail loud); (3) the `messages` property deep-copies
+> so external code can't mutate stored `Message` objects (`add()` still returns a live handle for
+> attaching metadata). Coverage stayed at 100%. See `learning/T1.5-review-hardening.md`.
 - **Depends on:** T1.1, T1.2
 - **Files:** `src/contextvm/store.py`, `tests/unit/test_store.py`
 - **Goal:** Holds all messages; supports pin/unpin; renders the Anthropic payload.
@@ -220,6 +226,10 @@ Goal: the eviction framework — the actual contribution.
   `system=1.0, user=0.7, tool=0.6, assistant=0.5`. The scoring function must be **pure** (no I/O) so it
   unit-tests without the network. `age_turns` relative to the latest turn. Greedily drop lowest score
   until total ≤ budget; pinned (∞) never drop; pinned-overflow → `BudgetExceededError`.
+  **Note (from Phase 1 review):** `created_turn` is a real per-turn counter set by the store —
+  a turn = one user message + the assistant/tool responses to it; system setup before the first
+  user message is turn 0. So `age_turns = latest.created_turn - msg.created_turn` is measured in
+  conversational turns (not message index); the λ defaults assume this turn axis.
 - **Test cases:** pure scoring returns expected ordering for a crafted sequence; pinned scored as
   effectively infinite and never dropped; higher λ drops old messages sooner (monotonic in λ); ties
   resolved deterministically (define + test the tiebreak, e.g. older loses); everything fits → no-op;

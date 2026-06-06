@@ -3,15 +3,30 @@ import pytest
 from contextvm.store import MessageStore
 
 
-def test_add_preserves_order_and_assigns_increasing_turns() -> None:
+def test_add_preserves_order() -> None:
     store = MessageStore()
     store.add_system("sys")
     store.add_user("u1")
     store.add_assistant("a1")
-    roles = [m.role for m in store.messages]
-    turns = [m.created_turn for m in store.messages]
-    assert roles == ["system", "user", "assistant"]
-    assert turns == [0, 1, 2]
+    assert [m.role for m in store.messages] == ["system", "user", "assistant"]
+
+
+def test_created_turn_increments_per_conversational_turn() -> None:
+    store = MessageStore()
+    store.add_system("sys")       # setup, before any exchange -> turn 0
+    store.add_user("u1")          # first exchange -> turn 0
+    store.add_assistant("a1")     # response to u1 -> turn 0
+    store.add_tool("t1")          # still part of turn 0
+    store.add_user("u2")          # new exchange -> turn 1
+    store.add_assistant("a2")     # response to u2 -> turn 1
+    assert [m.created_turn for m in store.messages] == [0, 0, 0, 0, 1, 1]
+
+
+def test_created_turn_is_zero_for_system_only() -> None:
+    store = MessageStore()
+    store.add_system("a")
+    store.add_system("b")
+    assert [m.created_turn for m in store.messages] == [0, 0]
 
 
 def test_add_helpers_set_the_right_role() -> None:
@@ -51,6 +66,15 @@ def test_pin_out_of_range_raises() -> None:
         store.pin(0)
 
 
+def test_pin_and_unpin_reject_negative_index() -> None:
+    store = MessageStore()
+    store.add_user("u")
+    with pytest.raises(IndexError):
+        store.pin(-1)
+    with pytest.raises(IndexError):
+        store.unpin(-1)
+
+
 def test_to_anthropic_payload_separates_system_and_preserves_order() -> None:
     store = MessageStore()
     store.add_system("you are helpful")
@@ -77,8 +101,22 @@ def test_empty_store_renders_empty_payload() -> None:
     assert payload.messages == []
 
 
-def test_messages_property_is_a_copy() -> None:
+def test_messages_property_returns_isolated_snapshots() -> None:
     store = MessageStore()
     store.add_user("u")
-    store.messages.clear()
-    assert len(store.messages) == 1
+    snap = store.messages
+    snap.clear()
+    assert len(store.messages) == 1  # list structure protected
+
+    snap2 = store.messages
+    snap2[0].pinned = True
+    snap2[0].metadata["x"] = 1
+    assert store.messages[0].pinned is False  # Message objects isolated
+    assert store.messages[0].metadata == {}
+
+
+def test_add_returns_a_live_handle_for_metadata() -> None:
+    store = MessageStore()
+    msg = store.add_user("u")
+    msg.metadata["source"] = "cli"
+    assert store.messages[0].metadata == {"source": "cli"}
