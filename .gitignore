@@ -1,0 +1,26 @@
+# Python
+__pycache__/
+*.pyc
+*.pyo
+*.egg-info/
+
+# Virtual env
+.venv/
+
+# Build artifacts
+dist/
+build/
+
+# Tool caches
+.pytest_cache/
+.mypy_cache/
+.ruff_cache/
+
+# Secrets / local env
+.env
+
+# Large eval outputs (keep small committed JSONL, ignore bulky traces)
+evals/results/**/traces/
+
+# Local teaching/learning notes (not part of the public repo)
+learning/
