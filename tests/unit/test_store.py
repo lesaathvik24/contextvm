@@ -1,6 +1,36 @@
 import pytest
 
+from contextvm.message import Message
+from contextvm.policies.base import EvictionPolicy
 from contextvm.store import MessageStore
+
+
+class _StubPolicy(EvictionPolicy):
+    def __init__(self) -> None:
+        self.fit_calls = 0
+
+    def fit(self, messages: list[Message], budget: int) -> list[Message]:
+        self.fit_calls += 1
+        return messages
+
+
+def test_store_defaults_to_no_policy() -> None:
+    assert MessageStore().policy is None
+
+
+def test_store_holds_the_policy_reference() -> None:
+    policy = _StubPolicy()
+    assert MessageStore(policy=policy).policy is policy
+
+
+def test_store_never_invokes_fit_on_its_own() -> None:
+    policy = _StubPolicy()
+    store = MessageStore(policy=policy)
+    store.add_user("u")
+    store.add_assistant("a")
+    _ = store.messages
+    store.to_anthropic_payload()
+    assert policy.fit_calls == 0
 
 
 def test_add_preserves_order() -> None:

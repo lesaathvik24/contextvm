@@ -3,6 +3,7 @@ from typing import NamedTuple
 
 from contextvm import tokens
 from contextvm.message import Message, Role
+from contextvm.policies.base import EvictionPolicy
 
 
 class AnthropicPayload(NamedTuple):
@@ -11,9 +12,16 @@ class AnthropicPayload(NamedTuple):
 
 
 class MessageStore:
-    def __init__(self) -> None:
+    def __init__(self, policy: EvictionPolicy | None = None) -> None:
         self._messages: list[Message] = []
         self._user_count = 0
+        # The store holds the policy but never calls it; the adapter drives fit()
+        # before each send. None = no eviction (the eval's "Unlimited" baseline).
+        self._policy = policy
+
+    @property
+    def policy(self) -> EvictionPolicy | None:
+        return self._policy
 
     @property
     def messages(self) -> list[Message]:

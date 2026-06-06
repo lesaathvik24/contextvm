@@ -179,7 +179,7 @@ Goal: the pure, network-free data layer — messages, token counting, the store.
 
 Goal: the eviction framework — the actual contribution.
 
-### [ ] T2.1 — `EvictionPolicy` ABC
+### [x] T2.1 — `EvictionPolicy` ABC
 - **Depends on:** T1.4
 - **Files:** `src/contextvm/policies/base.py`, `tests/unit/test_policy_base.py`
 - **Goal:** The contract every policy honors (LSP, `PROJECT.md` §5/§11.4).
