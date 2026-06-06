@@ -25,7 +25,7 @@ Each task is one focused, reviewable change. Fields:
 ## Progress overview
 
 - [x] Phase 0 — Bootstrap & tooling
-- [ ] Phase 1 — Core domain
+- [x] Phase 1 — Core domain
 - [ ] Phase 2 — Policies & errors
 - [ ] Phase 3 — Adapter & integration
 - [ ] Phase 4 — Eval harness (the differentiator)
@@ -111,7 +111,7 @@ Goal: a clean, buildable, lint/type/test-green empty repo with CI wired. No libr
 
 Goal: the pure, network-free data layer — messages, token counting, the store.
 
-### [ ] T1.1 — `Message` dataclass
+### [x] T1.1 — `Message` dataclass
 - **Depends on:** T0.5
 - **Files:** `src/contextvm/message.py`, `tests/unit/test_message.py`
 - **Goal:** The immutable-ish unit of conversation with the metadata policies need.
@@ -125,7 +125,7 @@ Goal: the pure, network-free data layer — messages, token counting, the store.
 - **Skills:** `tdd`
 - **Done when:** Message constructs for all roles, types are strict-clean, tests green.
 
-### [ ] T1.2 — Token counter + calibration test
+### [x] T1.2 — Token counter + calibration test
 - **Depends on:** T1.1
 - **Files:** `src/contextvm/tokens.py`, `tests/unit/test_tokens.py`
 - **Goal:** Fast, free, local token counting calibrated against the API (`PROJECT.md` D8).
@@ -139,7 +139,11 @@ Goal: the pure, network-free data layer — messages, token counting, the store.
 - **Skills:** `tdd`
 - **Done when:** local counts deterministic and tested; calibration test exists and skips without a key.
 
-### [ ] T1.3 — `MessageStore`
+### [x] T1.3 — `MessageStore`
+> **Deviation (deferred):** the `policy` reference (§6 `MessageStore(policy=...)`) is NOT
+> added here — its type `EvictionPolicy` is built in T2.1 and its consumer (the adapter) in
+> Phase 3. Adding it now would import an unbuilt module (breaks `mypy --strict`) and violate
+> the dep-ordering rule. Wire `policy` in Phase 2 once the ABC exists. See `learning/T1.3-store.md`.
 - **Depends on:** T1.1, T1.2
 - **Files:** `src/contextvm/store.py`, `tests/unit/test_store.py`
 - **Goal:** Holds all messages; supports pin/unpin; renders the Anthropic payload.
@@ -154,7 +158,7 @@ Goal: the pure, network-free data layer — messages, token counting, the store.
 - **Skills:** `tdd`
 - **Done when:** store behavior fully covered; ≥85% coverage on `store.py`; strict-clean; green.
 
-### [ ] T1.4 — Phase 1 architecture-review checkpoint
+### [x] T1.4 — Phase 1 architecture-review checkpoint
 - **Depends on:** T1.1, T1.2, T1.3
 - **Files:** — (review only)
 - **Goal:** Ensure the core domain is cleanly separated (pure, no network leakage) before policies.
@@ -177,6 +181,9 @@ Goal: the eviction framework — the actual contribution.
   `fit(self, messages: list[Message], budget: int) -> list[Message]`. Contract documented (one WHY
   comment): pinned always kept; output total tokens ≤ budget or raises `BudgetExceededError`; original
   order preserved among kept messages.
+- **Carryover from T1.3:** once `EvictionPolicy` exists here, add the deferred
+  `policy: EvictionPolicy` field to `MessageStore.__init__` (the §6 `MessageStore(policy=...)`
+  surface) — it was postponed in T1.3 because the type didn't exist yet.
 - **Test cases:** ABC cannot be instantiated; a trivial concrete subclass satisfies the signature and
   is type-checkable.
 - **Skills:** `tdd`, `design-an-interface`
