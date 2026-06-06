@@ -24,7 +24,7 @@ Each task is one focused, reviewable change. Fields:
 
 ## Progress overview
 
-- [ ] Phase 0 — Bootstrap & tooling
+- [x] Phase 0 — Bootstrap & tooling
 - [ ] Phase 1 — Core domain
 - [ ] Phase 2 — Policies & errors
 - [ ] Phase 3 — Adapter & integration
@@ -95,7 +95,7 @@ Goal: a clean, buildable, lint/type/test-green empty repo with CI wired. No libr
 - **Done when:** both workflow files exist, are valid YAML, and encode the gates in `AGENTS.md` §7;
   no secrets committed.
 
-### [ ] T0.5 — Phase 0 architecture-review checkpoint
+### [x] T0.5 — Phase 0 architecture-review checkpoint
 - **Depends on:** T0.1, T0.2, T0.3, T0.4
 - **Files:** — (review only)
 - **Goal:** Confirm the foundation is clean before any library code lands.
