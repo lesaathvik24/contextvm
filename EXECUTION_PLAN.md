@@ -205,7 +205,7 @@ Goal: the eviction framework — the actual contribution.
 - **Skills:** `tdd`
 - **Done when:** error type exists and is tested; will be wired by T2.3/T2.4.
 
-### [ ] T2.3 — `NaiveTruncation` policy (the baseline)
+### [x] T2.3 — `NaiveTruncation` policy (the baseline)
 - **Depends on:** T2.1, T2.2
 - **Files:** `src/contextvm/policies/truncation.py`, `tests/unit/test_truncation.py`
 - **Goal:** Drop oldest non-pinned until the budget fits — the deliberate punching bag.
