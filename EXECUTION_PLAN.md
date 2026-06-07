@@ -25,8 +25,8 @@ Each task is one focused, reviewable change. Fields:
 ## Progress overview
 
 - [x] Phase 0 — Bootstrap & tooling
-- [x] Phase 1 — Core domain
-- [x] Phase 2 — Policies & errors
+- [x] Phase 1 — Core domain *(audit-hardened — see `learning/audits/phase1-fixes.md`)*
+- [x] Phase 2 — Policies & errors *(audit-hardened — see `learning/audits/phase2-fixes.md`)*
 - [ ] Phase 3 — Adapter & integration
 - [ ] Phase 4 — Eval harness (the differentiator)
 - [ ] Phase 5 — Docs & demo

@@ -186,3 +186,137 @@ So the rule is simple: **cut features before you cut the eval.** If you run low 
 Throw the 35KB spec away. It's what drowned you. We rebuild it as ~10 small steps, plain language, where you **see each step working before moving to the next**, and you understand every line. The eval becomes the last few steps — and by the time you get there, it'll feel like writing a test suite, because that's exactly what it is.
 
 You've got this. It's smaller than it looks.
+
+---
+---
+
+# Iteration 1 — Independent Audit (2026-06-07)
+
+*Appended, not edited. Everything above this line is the original handoff. Below is what four hostile agents found after Phase 1 and Phase 2 were declared closed.*
+
+**Setup.** Four parallel review agents, no confirmation bias, instructed to be strict and rude. Two per phase: one architecture/cohesion reviewer (reads code + standards), one acting as a real user (actually ran the library and captured tracebacks).
+
+**Full reports:**
+- `learning/audits/phase1-architecture.md`
+- `learning/audits/phase1-user-bugs.md`
+- `learning/audits/phase2-architecture.md`
+- `learning/audits/phase2-user-bugs.md`
+
+**Headline verdict:** Phase 1 and Phase 2 were closed prematurely. The code compiles and tests pass, but the seams the next phases need are missing, the public API doesn't exist yet, and at least one `ImportanceScored` default produces payloads the Anthropic API will reject. Fix list below is ordered by what blocks Phase 3 / Phase 4.
+
+---
+
+## P0 — Blockers (will break Phase 3 or Phase 4 within an hour of starting)
+
+1. **Public API is empty.** `src/contextvm/__init__.py` only re-exports `__version__`. `from contextvm import MessageStore, ImportanceScored, NaiveTruncation` raises `ImportError`. Every example in `UNDERSTAND_THIS.md` is currently a lie. *Both user agents independently rage-quit on this in the first minute.* Fix: add `__all__` + the public names. T0.3 skeleton task left this and nobody re-checked.
+
+2. **`"tool"` is not a legal Anthropic role.** `message.py:4` and `store.py:60` ship a `Literal["user","assistant","system","tool"]` role and an `add_tool` method. The Messages API rejects `role="tool"` — tool results go as `role="user"` with a `tool_result` content block. Phase 3 adapter is currently impossible to write correctly without breaking the type. Fix: drop `tool` from the role literal now (YAGNI), or model tool results properly via content blocks. Do this *before* writing the adapter.
+
+3. **`ImportanceScored` defaults produce alternation-violating payloads.** With the default role weights (`user=0.7`, `assistant=0.5`), a realistic 15-turn chat at `budget=800` returns `user,user,user,user,user,assistant,user,assistant`. Anthropic requires strict user/assistant alternation. The "smart" policy is currently worse than `NaiveTruncation` for the actual API. Fix: evict in user/assistant *pairs*, or rebalance defaults so the math can't orphan assistants, or have the adapter repair alternation. Pick one and add a regression test.
+
+4. **`to_anthropic_payload` ignores the policy.** `store.py:76-80` hard-codes `self._messages`. There is no `MessageStore.fit_for_send(policy)` and no `policy.fit` → payload bridge. Phase 4 eval setup will be 80% wrapper-glue and 20% measurement. Fix: add a single method that runs `policy.fit` then projects to payload. Without this the eval table will measure your glue code, not your policy.
+
+5. **`BudgetExceededError` is silently bypassable.** `require_pinned_within_budget` trusts the cached `Message.tokens` field. A pinned message whose tokens field is stale, zero, or `None` defeats the check. There is no post-condition assertion in `fit` that the returned list is within budget. Fix: recompute pinned tokens at check time, or assert budget post-condition before returning.
+
+---
+
+## P1 — Design rot (will embarrass you in an interview)
+
+6. **`w_pinned` is a dead public knob.** `importance.py:17,26-30` advertises `w_pinned` in `DEFAULT_WEIGHTS` and the scoring formula, but `score_message` returns `math.inf` for pinned and ignores the weight. The author's own comment admits it. Either remove `w_pinned` from `DEFAULT_WEIGHTS` and the docstring, or implement it. Don't ship a dead config knob to an ML-quality interview.
+
+7. **λ is non-monotonic and unvalidated.** `λ=5.0` keeps *more* old turns than `λ=0.5`, contradicting the spec's monotonicity intuition. Negative λ is silently accepted and inverts the policy. Junk weight keys (`{"banana": 99}`) are swallowed. Fix: validate λ ∈ (0, ∞), assert weight keys are a known subset, add a monotonicity property test. This is your eval knob — it has to behave.
+
+8. **LSP contract suite doesn't actually contract.** `test_policy_contract.py` has no "eviction shrunk the list" assertion. `pinned_always_kept` checks one pin. `order_preserved` uses a key function that self-fulfills. A subtly wrong `ImportanceScored` passes the suite. Fix: write contract tests that would fail an alternate implementation. The whole point of the suite is to be policy-agnostic — right now it is policy-trivial.
+
+9. **`AnthropicPayload.messages: list[dict[str, str]]` is wrong-typed.** `store.py:11`. Anthropic content is `str | list[ContentBlock]`. The store has locked the payload to text-only while pretending to support tool messages — directly contradicting issue #2 above. Pick: text-only (then drop `tool`) or content-blocks (then widen the type).
+
+10. **Stringly-typed mutable role/weight dicts.** `_ROLE_WEIGHTS` is mutable at module level. Typos in role lookups absorb into defaults silently. Both violate "make illegal states unrepresentable" from `AGENTS.md`. Use a frozen mapping keyed by the role `Literal`.
+
+---
+
+## P2 — Reliability / UX
+
+11. **No runtime guards on Message inputs.** `add_user(None)`, `add_user(["a","b"])`, `add_user(42)` are silently accepted (`int` later explodes inside `tokens.count` with a confusing `len()` TypeError; `None` and `list` store garbage). Types say `str` but nothing enforces at the boundary. `AGENTS.md` literally says "fail loud at boundaries."
+
+12. **`add()` returns the live in-store `Message`.** User mutating the returned object desyncs `tokens` and corrupts policy decisions. Either return a copy or freeze the dataclass.
+
+13. **`messages` property deep-copies on every read.** ~4ms per read on 1000 messages; the importance policy will hammer this every turn. Either expose an immutable view or memoize.
+
+14. **CJK token count off by ~6×.** 1000 Chinese chars → 264 tokens; the real Claude tokenizer reports ~1500–2000. Any non-English user silently overflows the model. The calibration test in `test_tokens.py:47` has never been run live — D8 "calibrated token counter" is currently aspirational.
+
+15. **`to_anthropic_payload` silently `\n\n`-joins multiple system prompts.** `store.py:77-78`. Test (`test_store.py:121`) rubber-stamps it. Document the behavior or fail loud on >1 system message.
+
+16. **Zero discoverability.** Empty `__all__`, no docstrings on public names, no README. `help(MessageStore.pin)` returns just the signature. A `pip install` user has nowhere to land. This is a portfolio project — README is part of the deliverable.
+
+17. **`BudgetExceededError` message is opaque.** It says "boom" but not *which* pinned messages couldn't fit or by how much. Trivial to fix, big UX win.
+
+---
+
+## P3 — Process problems (the bigger issue)
+
+18. **The self-review process is producing confidence, not catching defects.** T1.4-review, T1.5-review-hardening, and T2.5-review all closed their phases with these P0/P1 issues already in the code. The "review" docs are graduation ceremonies. Fix: every phase-close review must include (a) a fresh re-read of the public API surface, (b) at least one written user scenario actually executed end-to-end, (c) one Anthropic-API contract check (e.g. "does the payload alternate user/assistant correctly?"). Without those three checks, the next phase-close is going to ship the same way.
+
+19. **`learning/T1.4-review.md` already has a stale acyclic-layer diagram** — `store.py` now imports `policies.base`, which the diagram doesn't show. Cheap to fix, important signal that the docs aren't being maintained alongside the code.
+
+---
+
+## Suggested order before Phase 3 starts
+
+1. Fix #1 (public API) — 15 min, unblocks every example in the repo.
+2. Fix #2 (drop or correctly model `tool` role) — 30 min, unblocks Phase 3.
+3. Fix #4 (`fit_for_send`) + #3 (alternation) + #5 (post-condition assertion) — together, ~2 hours. Unblocks Phase 4 and stops the "smart" policy being measurably worse than the dumb one.
+4. Fix #6 + #7 + #8 (importance correctness + real LSP contract) — ~3 hours. This is the technical core of the portfolio claim.
+5. Then re-close Phase 2.
+6. Everything in P2/P3 can ride along with Phase 3 work.
+
+If any of the above audit findings turn out to be wrong on re-check, *update the audit files in place* — they exist to be argued with, not memorialized.
+
+---
+---
+
+# Iteration 1 — Resolution (2026-06-07)
+
+Two parallel `builder` sub-agents (Sonnet 4.6, high effort) worked the audit findings.
+Detailed fix logs: `learning/audits/phase1-fixes.md`, `learning/audits/phase2-fixes.md`.
+
+## P0 — Blockers (all fixed)
+
+1. **Public API** — `__init__.py` now exports `Message`, `MessageStore`, `NaiveTruncation`, `ImportanceScored`, `BudgetExceededError` with `__all__`.
+2. **`tool` role** — dropped from `Role` literal. `add_tool` removed. Tool support deferred to Phase 3 adapter via content blocks.
+3. **`ImportanceScored` alternation** — `_repair_alternation` post-processing in `fit` drops orphan user/assistant after scoring. Regression tests added.
+4. **`to_anthropic_payload(messages=...)` seam** — accepts pre-filtered list from `policy.fit`. Adapter can bridge cleanly in Phase 3.
+5. **`BudgetExceededError` bypass** — post-condition `assert total_tokens(kept) <= budget` in both policies' `fit`. Error now carries `pinned_messages` tuple and `overflow` attr; inherits from new `ContextVMError` base.
+
+## P1 — Design rot (all fixed)
+
+6. **`w_pinned` dead knob** — removed from `DEFAULT_WEIGHTS` and the public surface.
+7. **λ validation + monotonicity** — `decay_lambda` clamped to `(0, 1.0]` at `__init__`; unknown weight keys raise `ValueError`; named `_DEFAULT_LAMBDA = 0.05`.
+8. **LSP contract suite hardened** — full pinned-identity check, strictly-increasing-index test, determinism, budget=0/1 edges, parametric monotone retention, post-condition.
+9. **`AnthropicPayload` shape** — narrowed to text-only (matches the dropped `tool` role); content blocks deferred to Phase 3 when needed.
+10. **`_ROLE_WEIGHTS` immutable** — wrapped in `MappingProxyType`; keyed by `Role` literal.
+
+## P2 — Reliability / UX (all fixed)
+
+11. **Message boundary validation** — `MessageStore.add` rejects non-str content with `TypeError` before token counting.
+12. **`add()` live-handle desync** — `Message` is now `frozen=True`. Metadata mutation via `MessageStore.set_metadata(index, key, value)`.
+13. **Deep-copy hot path** — gone. `messages` property returns `tuple[Message, ...]` (safe because frozen).
+14. **CJK undercount** — `_split_cjk()` routes CJK chars at ~1.5 tokens/char; Latin keeps `3.8 chars/token`.
+15. **Multi-system fail loud** — second `add_system` raises `ValueError`.
+16. **Discoverability** — public names have short docstrings explaining contract + error modes. README still pending (Phase 5).
+17. **`BudgetExceededError` UX** — `pinned_messages` tuple + `overflow` attribute.
+
+## P3 — Process (acknowledged)
+
+18. The hostile-audit pattern is the fix. These four audit files + the two fix logs are now part of every phase close.
+19. T1.4 layer diagram — stale; will be regenerated at Phase 3 close when adapter sits on top.
+
+## Verification
+
+```
+ruff check .              -> All checks passed!
+mypy --strict src         -> Success: no issues found in 10 source files
+pytest -q --cov           -> 133 passed, 1 skipped
+coverage                  -> 100% on every src/contextvm/*.py file
+```
+
+Phase 0/1/2 genuinely closed. Ready for Phase 3 (adapter).
