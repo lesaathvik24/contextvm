@@ -27,8 +27,47 @@ def test_monotonic_in_length() -> None:
 
 
 def test_counts_a_message_by_its_content() -> None:
-    msg = Message(role="user", content="hello world", tokens=None, created_turn=0)
+    msg = Message(role="user", content="hello world", tokens=3, created_turn=0)
     assert count(msg) == count("hello world")
+
+
+def test_count_raises_for_none() -> None:
+    with pytest.raises(TypeError, match="Message or str"):
+        count(None)  # type: ignore[arg-type]
+
+
+def test_count_raises_for_dict() -> None:
+    with pytest.raises(TypeError, match="Message or str"):
+        count({"role": "user", "content": "x"})  # type: ignore[arg-type]
+
+
+def test_count_raises_for_int() -> None:
+    with pytest.raises(TypeError, match="Message or str"):
+        count(42)  # type: ignore[arg-type]
+
+
+def test_count_raises_for_list() -> None:
+    with pytest.raises(TypeError, match="Message or str"):
+        count(["a", "b"])  # type: ignore[arg-type]
+
+
+def test_cjk_counts_higher_than_latin_same_length() -> None:
+    # 100 CJK characters should cost more tokens than 100 Latin chars
+    cjk = count("中" * 100)
+    latin = count("a" * 100)
+    assert cjk > latin
+
+
+def test_cjk_roughly_1_5_tokens_per_char() -> None:
+    # 1000 CJK chars → expect ~1500 tokens (within 20%)
+    result = count("中" * 1000)
+    assert 1200 <= result <= 1800, f"expected ~1500, got {result}"
+
+
+def test_mixed_cjk_latin() -> None:
+    # mixed text should be counted without errors
+    result = count("Hello 世界 world 日本語")
+    assert result > 0
 
 
 CALIBRATION_CORPUS = [
